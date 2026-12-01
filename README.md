@@ -1,3 +1,11 @@
+## 拾音简体版（macOS）
+
+本分支基于 `juinwei7/Shiyin` 的 `f427f3b`。macOS 界面和新生成的中文转写、纪要默认使用中国大陆简体中文。词表中的专名、用户手工编辑的内容和导入的现成文稿保留原样。
+
+使用 Xcode 在 Apple Silicon Mac 上运行 `scripts/build-app.sh`，输出位于 `build/Shiyin.app`。本版显示为“拾音简体版”，数据存放在 `~/Library/Application Support/Shiyin-zh-Hans`，应用内更新已关闭。
+
+以下是上游项目说明。
+
 <img src="docs/images/icon.png" width="96" alt="拾音圖示">
 
 **繁體中文** | [English](.github/README.md) | 官網：[shiyin.weibuilds.com](https://shiyin.weibuilds.com)

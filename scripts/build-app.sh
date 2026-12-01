@@ -8,11 +8,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
-BUNDLE_ID="com.weiwei.shiyin"
+BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Resources/Info.plist)"
 # 建置暫存和 .app 都不放專案資料夾：桌面有 iCloud 同步，除了會上傳幾百 MB，
 # iCloud 加在檔案上的延伸屬性也會讓 codesign 失敗。專案裡的 build 是指過去的捷徑。
 # 好幾個工作同時建置時用 SHIYIN_SCRATCH 分開（例如 ~/Library/Caches/ShiyinBuild-<分支>），不會結束別人的測試版
-SCRATCH="${SHIYIN_SCRATCH:-$HOME/Library/Caches/ShiyinBuild}"
+SCRATCH="${SHIYIN_SCRATCH:-$HOME/Library/Caches/Shiyin-zh-Hans-Build}"
 APP="$SCRATCH/app/Shiyin.app"
 CONFIG="release"
 [ "${1:-}" = "--debug" ] && CONFIG="debug"
@@ -35,8 +35,8 @@ mkdir -p "$SCRATCH/app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Frameworks" "$APP/Contents/Resources"
 cp "$BIN_DIR/Shiyin" "$APP/Contents/MacOS/Shiyin"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
-# 更新網址（design §12、R10.6）：發布時用 SHIYIN_UPDATE_URL=https://…/shiyin-update.json 帶入
-if [ -n "${SHIYIN_UPDATE_URL:-}" ]; then
+# 调试构建可以使用测试更新源，正式构建禁用应用内更新。
+if [ "$CONFIG" = debug ] && [ -n "${SHIYIN_UPDATE_URL:-}" ]; then
   /usr/libexec/PlistBuddy -c "Set :ShiyinUpdateURL ${SHIYIN_UPDATE_URL}" "$APP/Contents/Info.plist"
 fi
 # 匿名使用統計的網址（design §30.6、R40）：SHIYIN_USAGE_URL=https://… 帶入；沒帶就是不送統計的版本
@@ -65,9 +65,8 @@ xcrun actool Resources/Assets.xcassets --compile "$APP/Contents/Resources" --pla
   --output-partial-info-plist "$SCRATCH/assets-partial.plist" >/dev/null
 # 介面翻譯（design §16.1）：翻譯表編成各語言的 Localizable.strings；
 # app 名稱、權限說明、檔案類型名稱的中文放在 Resources/zh-Hant.lproj/InfoPlist.strings（英文寫在 Info.plist）
-xcrun xcstringstool compile Resources/Localizable.xcstrings --output-directory "$APP/Contents/Resources" >/dev/null
-for lproj in Resources/*.lproj; do ditto "$lproj" "$APP/Contents/Resources/$(basename "$lproj")"; done
-mkdir -p "$APP/Contents/Resources/en.lproj"
+xcrun xcstringstool compile Resources/Localizable.xcstrings --language zh-Hans --output-directory "$APP/Contents/Resources" >/dev/null
+ditto Resources/zh-Hans.lproj "$APP/Contents/Resources/zh-Hans.lproj"
 # 第三方授權（design §12.1、R13.1）：原文放一份；另外包成 Credits.html，系統的「關於拾音」視窗會顯示。
 # Credits.html 放在各語言的 lproj（最上面是贊助連結，R13.3），Resources 底下不能再有一份，不然系統會先拿那份
 cp Resources/ThirdPartyLicenses.txt "$APP/Contents/Resources/ThirdPartyLicenses.txt"
@@ -76,29 +75,18 @@ cp LICENSE "$APP/Contents/Resources/License.txt"
 /usr/bin/python3 -c 'import html, sys
 text = html.escape(open(sys.argv[1], encoding="utf-8").read())
 kofi = "https://ko-fi.com/weiwei_chang"
-repo = "https://github.com/juinwei7/Shiyin"
-license = {
-    "zh-Hant": f"拾音以 <a href=\"{repo}/blob/main/LICENSE\">GNU AGPL-3.0</a> 授權發布，不提供任何保證；<a href=\"{repo}\">原始碼在 GitHub</a>。",
-    "zh-Hans": f"拾音以 <a href=\"{repo}/blob/main/LICENSE\">GNU AGPL-3.0</a> 授权发布，不提供任何保证；<a href=\"{repo}\">源代码在 GitHub</a>。",
-    "en": f"Shiyin is released under the <a href=\"{repo}/blob/main/LICENSE\">GNU AGPL-3.0</a> and comes with no warranty. <a href=\"{repo}\">The source code is on GitHub</a>.",
-}
-sponsor = {
-    "zh-Hant": f"覺得拾音好用的話，可以<a href=\"{kofi}\">請我喝杯咖啡</a>。",
-    "zh-Hans": f"觉得拾音好用的话，可以<a href=\"{kofi}\">请我喝杯咖啡</a>。",
-    "en": f"Enjoying Shiyin? <a href=\"{kofi}\">Buy me a coffee</a>.",
-}
-for lang, line in sponsor.items():
-    with open(f"{sys.argv[2]}/{lang}.lproj/Credits.html", "w", encoding="utf-8") as f:
-        f.write(f"<!doctype html><html lang=\"{lang}\"><meta charset=\"utf-8\">"
-                f"<p style=\"font: 12px -apple-system; text-align: center\">{line}</p>"
-                f"<p style=\"font: 11px -apple-system; text-align: center\">{license[lang]}</p>"
-                f"<pre style=\"font: 10px Menlo; white-space: pre-wrap\">{text}</pre>")' \
+repo = "https://github.com/nintendomustdie/Shiyin/tree/zh-hans-macos"
+with open(f"{sys.argv[2]}/zh-Hans.lproj/Credits.html", "w", encoding="utf-8") as f:
+    f.write("<!doctype html><html lang=\"zh-Hans\"><meta charset=\"utf-8\">"
+            f"<p>拾音简体版以 GNU AGPL-3.0 授权发布，不提供任何保证。<a href=\"{repo}\">源代码</a>。"
+            f"<a href=\"{kofi}\">支持上游作者</a>。</p>"
+            f"<pre style=\"font: 10px Menlo; white-space: pre-wrap\">{text}</pre>")' \
   Resources/ThirdPartyLicenses.txt "$APP/Contents/Resources"
 
 xattr -cr "$APP"
 # 簽章（design §12、R10.7）：有已信任的自簽憑證就用它；沒有就用 ad-hoc，
 # 並把 designated requirement 指定成只看 bundle identifier，讓更新後的 app 仍符合同一個要求
-SIGN_DIR="$HOME/Library/Application Support/ShiyinSigning"
+SIGN_DIR="$HOME/Library/Application Support/Shiyin-zh-Hans-Signing"
 SIGN_KC="$SIGN_DIR/shiyin-signing.keychain-db"
 IDENTITY=""
 # Developer ID（design §112.2）：要明說才用（SHIYIN_DEVELOPER_ID=1）。過渡版還是自簽的，換的那一版才打開；
@@ -158,14 +146,20 @@ codesign --verify --strict --deep "$APP"
 echo "已建置（${CONFIG}）：${APP}（專案裡的 build/Shiyin.app 指向這裡）"
 
 if [ "${1:-}" = "--install" ]; then
-  if pgrep -xq Shiyin; then
+  TARGET="$HOME/Applications/拾音简体版.app"
+  TARGET_EXECUTABLE="$TARGET/Contents/MacOS/Shiyin"
+  if pgrep -f "$TARGET_EXECUTABLE" >/dev/null; then
     echo "結束執行中的拾音…"
     osascript -e "tell application id \"$BUNDLE_ID\" to quit" || true
-    for _ in $(seq 1 60); do pgrep -xq Shiyin || break; sleep 0.5; done
-    pgrep -xq Shiyin && { echo "拾音沒有結束（可能在錄音或工作中，請手動結束後再試）"; exit 1; }
+    for _ in $(seq 1 60); do pgrep -f "$TARGET_EXECUTABLE" >/dev/null || break; sleep 0.5; done
+    pgrep -f "$TARGET_EXECUTABLE" >/dev/null && { echo "拾音沒有結束（可能在錄音或工作中，請手動結束後再試）"; exit 1; }
   fi
   mkdir -p "$HOME/Applications"
-  rm -rf "$HOME/Applications/Shiyin.app"
-  cp -R "$APP" "$HOME/Applications/Shiyin.app"
-  echo "已安裝：$HOME/Applications/Shiyin.app"
+  if [ -d "$TARGET" ] && [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$TARGET/Contents/Info.plist")" != "$BUNDLE_ID" ]; then
+    echo "目标路径已有其他应用：$TARGET" >&2
+    exit 1
+  fi
+  rm -rf "$TARGET"
+  ditto "$APP" "$TARGET"
+  echo "已安裝：$TARGET"
 fi

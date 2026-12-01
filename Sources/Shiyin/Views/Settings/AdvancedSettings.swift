@@ -12,7 +12,6 @@ struct AdvancedSettings: View {
     @AppStorage(AppSettings.hideFromScreenSharingKey) private var hideFromScreenSharing = false
     @AppStorage(AppSettings.showDockIconKey) private var showDockIcon = true
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
-    @AppStorage(Updater.urlKey) private var updateURL = ""
     @State private var showingUsageStats = false
     @Environment(\.openWindow) private var openWindow
 
@@ -53,29 +52,8 @@ struct AdvancedSettings: View {
                     }
                 }
             case .status:
-                // app 內更新（R10.6）
-                Section("更新") {
+                Section {
                     LabeledContent("目前版本", value: Updater.currentVersion)
-                    TextField("更新網址", text: $updateURL,
-                              prompt: Text(Bundle.main.object(forInfoDictionaryKey: "ShiyinUpdateURL") as? String ?? "https://…/shiyin-update.json"))
-                    Text("發布拾音的人會給你這個網址（shiyin-update.json）。留空就用安裝版本內建的網址；都沒有的話不會檢查更新。")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    HStack {
-                        Button("檢查更新") { Task { await model.updater.check(userInitiated: true) } }
-                            .disabled(model.updater.state == .checking || model.updater.state == .downloading || model.updater.state == .installing)
-                        if case .available(let manifest) = model.updater.state {
-                            Button("下載並更新到 \(manifest.version)") { Task { await model.updater.install(manifest, model: model) } }
-                                .primaryActionStyle()
-                        }
-                        Text(model.updater.progress?.text ?? model.updater.state.label)
-                            .font(.callout)
-                            .foregroundStyle(isFailure ? .red : .secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    // 下載的進度（design §12，4.7.1）
-                    if let progress = model.updater.progress {
-                        if let fraction = progress.fraction { ProgressView(value: fraction).tint(.signal) } else { ProgressView().progressViewStyle(.linear) }
-                    }
                 }
                 Section("環境檢查") {
                     ForEach(model.environment.items) { item in
@@ -100,10 +78,6 @@ struct AdvancedSettings: View {
         }
     }
 
-    private var isFailure: Bool {
-        if case .failed = model.updater.state { return true }
-        return false
-    }
 }
 
 /// 「匿名使用統計」的「詳細…」（design §30.5、R40.4）：開關、說明、重設匿名 ID。不顯示送出的 JSON（使用者決定）

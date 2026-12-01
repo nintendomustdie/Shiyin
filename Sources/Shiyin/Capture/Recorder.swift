@@ -201,6 +201,7 @@ final class Recorder {
     /// 停止後即時辨識收尾完（最後還沒定稿的文字已經存進去），給草稿紀錄用（design §21.3）：會議 id、錄到的秒數
     @ObservationIgnored var onLiveFinished: ((Int64, Double) -> Void)?
     @ObservationIgnored var onLiveFinal: ((Int64, Double, Double, String) -> Void)?
+    @ObservationIgnored var liveProtectedTerms: ((Int64) -> [String])?
     /// 錄音中換了會議語言（自動偵測或改回），要更新資料庫
     @ObservationIgnored var onLanguageChange: ((Int64, MeetingLanguage) -> Void)?
     /// 辨識中的字變了（即時翻譯先翻這一行，design §106.3）
@@ -603,6 +604,7 @@ final class Recorder {
 
     private func startLive(writer: RecordingWriter, meetingId: Int64, restarted: Bool = false) {
         let live = LiveTranscriber(language: language)
+        let normalize = AppSettings.normalizeGenerated(language, preserving: liveProtectedTerms?(meetingId) ?? [])
         self.live = live
         liveStatus = String(localized: "正在準備即時逐字稿…")
         liveActive = false
@@ -613,7 +615,7 @@ final class Recorder {
             guard let self else { return }
             // 有新的字就是有人在說話（design §35.1）
             // 中文會議用簡體時轉成簡體（design §47.2）
-            let text = AppSettings.script(text, for: self.language)
+            let text = normalize(text)
             if !text.isEmpty && text != self.volatileText { self.liveHeard() }
             self.volatileText = text
             self.onVolatileText?(text)
@@ -623,7 +625,7 @@ final class Recorder {
         live.onFinal = { [weak self] start, end, text in
             guard let self else { return }
             let (start, end) = (start + offset.seconds, end + offset.seconds)
-            let text = AppSettings.script(text, for: self.language)
+            let text = normalize(text)
             // 停止後馬上又開始錄：上一場收尾的最後幾行不能進新這一場的畫面（資料庫照樣寫進原本那一場）
             if self.meetingId == nil || self.meetingId == meetingId {
                 self.liveLines.append(LiveLine(start: start, end: end, text: text))

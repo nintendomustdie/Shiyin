@@ -7,3 +7,7 @@ Qwen3-ASR 輸出簡體，app 用這三張表轉成台灣繁體（`ChineseScript.
 
 繁轉簡（design §47.1、D153）另外用 `TSCharacters.txt`、`TSPhrases.txt`、`TWVariantsRevPhrases.txt`（同樣只留第一個候選），
 台灣用字的單字表把 `TWVariants.tsv` 反過來查（OpenCC 的 `TWVariantsRev` 是建置時反轉產生的，原始碼裡沒有），做法同 OpenCC 的 tw2s（`ChineseScript.toSimplified`）。
+
+macOS 简体版另外使用 OpenCC `1a06fa49541db0e24bebd6a314e4500957b28ad2` 的
+`data/dictionary/TWPhrasesRev.txt`，同样保留第一候选、去掉注释，生成 `TWPhrasesRev.tsv`。
+转写和纪要用它处理台湾词汇，再复用繁转简字表。打包时随附本目录的 Apache-2.0 许可证。

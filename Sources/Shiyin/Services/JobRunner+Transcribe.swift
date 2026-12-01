@@ -67,14 +67,15 @@ extension JobRunner {
         // 只轉錄前段時，會議長度維持整個錄音（播放、資訊列用）
         let savedDuration = trimmed != nil ? max(Double(meeting.durationSeconds ?? 0), duration) : duration
         // 中文會議用簡體時，存檔前才轉（design §47.2、D154）
-        let simplified = AppSettings.simplifiedChinese(for: meeting.meetingLanguage)
-        let segments = transcribed.enumerated().map { i, s in
-            Segment(meetingId: job.meetingId, seq: i, start: s.start, end: s.end, text: simplified ? ChineseScript.toSimplified(s.text) : s.text,
-                    lowConfidence: s.lowConfidence, speaker: speakers[i], kind: "final", channel: result.channels[i])
-        }
+        let preserved = glossary + meeting.participantList
         // 幾千段的逐字稿連搜尋索引一起寫要幾十到上百毫秒，在背景寫（design §118.3）
         let db = self.db
         try await Task.detached(priority: .userInitiated) {
+            let normalize = AppSettings.normalizeGenerated(meeting.meetingLanguage, preserving: preserved)
+            let segments = transcribed.enumerated().map { i, s in
+                Segment(meetingId: job.meetingId, seq: i, start: s.start, end: s.end, text: normalize(s.text),
+                        lowConfidence: s.lowConfidence, speaker: speakers[i], kind: "final", channel: result.channels[i])
+            }
             try db.saveTranscript(job.meetingId, segments: segments, duration: Int(savedDuration.rounded()),
                                   speakerCount: speakers.compactMap { $0 }.max() ?? 0, voices: result.voices,
                                   transcribedWith: transcribedWith)

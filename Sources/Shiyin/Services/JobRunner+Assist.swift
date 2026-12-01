@@ -29,14 +29,12 @@ extension JobRunner {
                 try await SpeakerNaming.suggest(context, provider: provider, model: AppSettings.model, onStart: onStart)
             }
             guard isStillRunning(job) else { return }
-            // 中文會議用簡體時，原因、名字轉成簡體（design §47.2）
-            if AppSettings.simplifiedChinese(for: language) {
-                suggestions = suggestions.map { s in
-                    var s = s
-                    s.name = ChineseScript.toSimplified(s.name)
-                    s.reason = ChineseScript.toSimplified(s.reason)
-                    return s
-                }
+            let normalize = AppSettings.normalizeGenerated(language, preserving: context.glossary + context.knownPeople + context.participants)
+            suggestions = suggestions.map { suggestion in
+                var suggestion = suggestion
+                suggestion.name = normalize(suggestion.name)
+                suggestion.reason = normalize(suggestion.reason)
+                return suggestion
             }
             try db.saveSpeakerSuggestions(job.meetingId, suggestions)
             log.info("speaker names suggested: \(suggestions.count)")
@@ -73,7 +71,7 @@ extension JobRunner {
             }
             guard isStillRunning(job) else { return }
             // 中文會議用簡體時，建議和原因轉成簡體（原文照逐字稿，已經對過，design §47.2）
-            let script = { (text: String) in AppSettings.script(text, for: language) }
+            let script = AppSettings.normalizeGenerated(language, preserving: context.glossary + context.speakerNames + context.participants)
             try db.saveCorrections(job.meetingId, suggestions.compactMap { s in
                 segments[s.segment].id.map {
                     Correction(meetingId: job.meetingId, segmentId: $0, original: s.original, suggestion: script(s.suggestion), reason: script(s.reason))
@@ -102,10 +100,11 @@ extension JobRunner {
                                               onProgress: { [weak self] value in self?.setProgress(value, lane: lane) })
         }
         guard isStillRunning(job) else { return }
+        let normalize = AppSettings.normalizeGenerated(language, preserving: (try glossaryTerms()) + meeting.participantList)
         var lines: [Int64: String] = [:]
         for (index, segment) in segments.enumerated() {
             guard let id = segment.id else { continue }
-            lines[id] = changed[index].map { AppSettings.script($0, for: language) } ?? segment.text
+            lines[id] = changed[index].map(normalize) ?? segment.text
         }
         try db.saveCleanLines(job.meetingId, lines)
     }

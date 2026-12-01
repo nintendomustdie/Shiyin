@@ -199,8 +199,8 @@ struct MeetingNotes: Codable, Hashable {
         return mappingText { regex.stringByReplacingMatches(in: $0, range: NSRange($0.startIndex..., in: $0), withTemplate: template) }
     }
 
-    /// 每一個文字欄位轉成簡體（design §47.2）
-    func simplified() -> MeetingNotes { mappingText(ChineseScript.toSimplified) }
+    /// 在模型响应解析后转换文本，结构化字段与时间戳仍由原有模型处理。
+    func normalizingGeneratedText(_ normalize: (String) -> String) -> MeetingNotes { mappingText(normalize) }
 
     /// 每一個文字欄位都套用 transform（時間點不變）
     private func mappingText(_ r: (String) -> String) -> MeetingNotes {

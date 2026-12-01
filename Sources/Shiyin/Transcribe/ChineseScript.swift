@@ -154,6 +154,65 @@ enum ChineseScript {
         return convert(Array(standard), phrases: tables.phrases, longest: tables.longest, characters: tables.characters)
     }
 
+    private static let mainlandPhrases: (map: [String: String], longest: Int) = {
+        let url = tablesDirectory.appendingPathComponent("TWPhrasesRev.tsv")
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+            log.error("mainland phrase table missing")
+            return ([:], 1)
+        }
+        var map: [String: String] = [:]
+        for line in text.split(separator: "\n") {
+            let fields = line.split(separator: "\t", maxSplits: 1)
+            guard fields.count == 2 else { continue }
+            let value = toSimplified(String(fields[1]))
+            map[String(fields[0])] = value
+        }
+        // 部分引擎已经输出简体字，但可能仍使用台湾词汇。
+        for (key, value) in map.sorted(by: { $0.key < $1.key }) {
+            let simplified = toSimplified(key)
+            if map[simplified] == nil { map[simplified] = value }
+        }
+        // 广义的“资料”在会议和法律语境里也可以指材料，不能一律改成“数据”。
+        map["資料"] = "资料"  // l10n-skip
+        map["资料"] = "资料"  // l10n-skip
+        return (map, map.keys.map(\.count).max() ?? 1)
+    }()
+
+    /// 仅用于机器生成的内容。词表、已知名称及纪要中的代码和链接保持原样。
+    struct Mainland {
+        private let protected: NSRegularExpression?
+
+        init(preserving terms: [String], markdown: Bool = false) {
+            let unique = Set(terms.filter { !$0.isEmpty && $0.unicodeScalars.contains { $0.properties.isIdeographic } })
+            var patterns = unique.sorted { $0.count == $1.count ? $0 < $1 : $0.count > $1.count }
+                .map(NSRegularExpression.escapedPattern(for:))
+            if markdown {
+                patterns.insert(#"```[\s\S]*?```|`+[^`\n]+`+|\]\((?:\\.|[^()\n]|\([^()\n]*\))*\)|[A-Za-z][A-Za-z0-9+.-]*://[^\s<>）。，；！？]+"#, at: 0)
+            }
+            protected = patterns.isEmpty ? nil : try? NSRegularExpression(pattern: patterns.joined(separator: "|"))
+        }
+
+        func callAsFunction(_ text: String) -> String {
+            guard let protected else { return Self.convertProse(text) }
+            var output = ""
+            var start = text.startIndex
+            for match in protected.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+                guard let range = Range(match.range, in: text) else { continue }
+                output += Self.convertProse(String(text[start..<range.lowerBound]))
+                output += text[range]
+                start = range.upperBound
+            }
+            return output + Self.convertProse(String(text[start...]))
+        }
+
+        private static func convertProse(_ text: String) -> String {
+            guard text.unicodeScalars.contains(where: { $0.properties.isIdeographic }) else { return text }
+            let table = ChineseScript.mainlandPhrases
+            let phrases = ChineseScript.convert(Array(text), phrases: table.map, longest: table.longest, characters: [:])
+            return ChineseScript.toSimplified(phrases)
+        }
+    }
+
     /// 詞組最長匹配（只有中日韓的字才可能是詞組的開頭），沒有就查單字表，查不到原樣保留
     private static func convert(_ chars: [Character], phrases: [String: String], longest: Int, characters: [Character: Character]) -> String {
         var out = String()

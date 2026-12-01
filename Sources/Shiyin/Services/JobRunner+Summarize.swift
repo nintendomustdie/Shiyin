@@ -62,8 +62,10 @@ extension JobRunner {
             try await LLMClient.generate(provider: provider, model: AppSettings.model, system: system, prompt: prompt, images: images, onStart: onStart)
         }
         guard isStillRunning(job) else { return false }
-        // 中文會議用簡體時，整理完才轉（提示詞照舊，design §47.2、D154）
-        if AppSettings.simplifiedChinese(for: meeting.meetingLanguage) { notes = notes.simplified() }
+        let preserved = context.glossary + Array(context.speakers.values) + meeting.participantList
+            + [meeting.title] + context.template.custom.map(\.title)
+        let normalize = AppSettings.normalizeGenerated(language, preserving: preserved, markdown: true)
+        notes = notes.normalizingGeneratedText(normalize)
         if peopleOnly {
             // 整理的期間紀錄可能被改過：用現在的紀錄，只換掉 people
             guard var current = try db.meeting(job.meetingId)?.decodedNotes else { return false }

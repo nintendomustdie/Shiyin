@@ -37,7 +37,7 @@ enum AppSettings {
     static let textSizeKey = "contentTextSize"   // 會議內容的文字大小，−1～5，0 是 100%（design §38.5）
     static let notesViewKey = "notesView"   // 紀錄分頁：list（條列）／mindMap（心智圖，design §42.4）
     static let mcpEnabledKey = "mcpEnabled"   // 讓 AI 工具讀取會議（本地 MCP，design §44.1），預設關
-    static let chineseScriptKey = "chineseScript"   // 中文的字：traditional／simplified（沒有值 = traditional，design §47.2）
+    static let chineseScriptKey = "chineseScript"   // 测试保留原版繁简设置，用于上游测试用例
     static let hideFromScreenSharingKey = "hideFromScreenSharing"   // 分享畫面時藏起拾音的視窗，預設關（design §53）
     static let showDockIconKey = "showDockIcon"   // 在 Dock 顯示拾音，預設開；關掉時沒有開著的視窗就只留選單列（design §113）
     static let remindersListKey = "remindersListId"   // 提醒事項裡「拾音」列表的 id（design §52.1）
@@ -166,13 +166,25 @@ enum AppSettings {
     @MainActor static var usesEnterpriseTranscription: Bool {
         transcriptionEngine == "server" && EnterpriseServer.shared.transcribes
     }
-    /// 中文會議用簡體（R71、design §47.2）：設定是簡體、會議語言是中文時。轉錄、整理、匯出各自在做的時候看
+    /// 普通话和粤语都使用简体中文。调试构建可运行原版的繁体测试。
     static func simplifiedChinese(for language: MeetingLanguage) -> Bool {
-        language == .zh && chineseScript == "simplified"
+        language.profile.family == "zh" && chineseScript == "simplified"
     }
-    /// 「中文的字」：沒有選過時簡體介面是 simplified、其他 traditional（R72.5、D157）
-    static var chineseScript: String { d.string(forKey: chineseScriptKey) ?? defaultChineseScript }
+    static var chineseScript: String {
+        #if DEBUG
+        return d.string(forKey: chineseScriptKey) ?? defaultChineseScript
+        #else
+        return "simplified"
+        #endif
+    }
     static var defaultChineseScript: String { MeetingLanguage.simplifiedInterface ? "simplified" : "traditional" }  // l10n-skip
+
+    static func normalizeGenerated(_ language: MeetingLanguage, preserving terms: [String] = [],
+                                   markdown: Bool = false) -> (String) -> String {
+        guard simplifiedChinese(for: language) else { return { $0 } }
+        let converter = ChineseScript.Mainland(preserving: terms, markdown: markdown)
+        return converter.callAsFunction
+    }
     /// 中文會議用簡體時轉成簡體，其他原樣
     static func script(_ text: String, for language: MeetingLanguage) -> String {
         simplifiedChinese(for: language) ? ChineseScript.toSimplified(text) : text

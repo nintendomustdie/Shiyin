@@ -95,9 +95,13 @@ final class Updater {
 
     /// 設定裡填的網址優先，沒填就用建置時寫進 Info.plist 的
     static var feedURLString: String {
+        #if DEBUG
         let custom = UserDefaults.standard.string(forKey: urlKey)?.trimmingCharacters(in: .whitespaces) ?? ""
         if !custom.isEmpty { return custom }
         return (Bundle.main.object(forInfoDictionaryKey: "ShiyinUpdateURL") as? String ?? "").trimmingCharacters(in: .whitespaces)
+        #else
+        return ""
+        #endif
     }
 
     /// 只接受 https；localhost、127.0.0.1 例外，給測試用

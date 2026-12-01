@@ -4,7 +4,7 @@ import Security
 
 /// API key 存在 macOS 鑰匙圈（design §8.4、N6），不寫進檔案或 log
 enum Keychain {
-    static let service = "com.weiwei.shiyin.apikey"
+    static let service = "com.nintendomustdie.shiyin.zh-hans.apikey"
 
     /// 讀不到、存不進去的原因（design §22.1、R21.2、R21.4）
     enum AccessError: LocalizedError {

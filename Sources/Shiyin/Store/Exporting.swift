@@ -63,14 +63,14 @@ extension AppModel {
             // 會議中的畫面（design §83.6）：最後一節；沒有畫面時跟以前一字不差
             switch format {
             case "pdf":
-                try await HTML.pdf(ScreenExport.inlineImages(ExportScript.html(NotesExporter.html(b, screens: true), b), b.screens), to: url)
+                try await HTML.pdf(ScreenExport.inlineImages(NotesExporter.html(b, screens: true), b.screens), to: url)
                 if let mark { try PDFWatermark.apply(url, mark: mark) }
             case "docx":
-                let data = try await Self.docxWithScreens(ExportScript.html(NotesExporter.html(b, screens: true), b), b.screens)
+                let data = try await Self.docxWithScreens(NotesExporter.html(b, screens: true), b.screens)
                 try (mark.map { try DocxWatermark.apply(data, mark: $0) } ?? data).write(to: url)
             default:
                 let folder = ScreenExport.folderName(for: url, language: b.meeting.meetingLanguage)
-                try ExportScript.text(NotesExporter.markdown(b, screenFolder: folder), b).write(to: url, atomically: true, encoding: .utf8)
+                try NotesExporter.markdown(b, screenFolder: folder).write(to: url, atomically: true, encoding: .utf8)
                 try ScreenExport.writeFolder(b.screens, next: url, language: b.meeting.meetingLanguage)
             }
         case .mindMap:
@@ -86,16 +86,16 @@ extension AppModel {
             }
         case .transcript:
             if format == "docx" {
-                let data = try await Self.docxWithScreens(ExportScript.html(TranscriptExporter.html(b, times: times, speakers: speakers, screens: true,
-                                                                                                    translations: translations), b), b.screens)
+                let html = TranscriptExporter.html(b, times: times, speakers: speakers, screens: true, translations: translations)
+                let data = try await Self.docxWithScreens(html, b.screens)
                 try (mark.map { try DocxWatermark.apply(data, mark: $0) } ?? data).write(to: url)
             } else {
                 // 文字格式、封包在背景寫，長會議不卡住畫面（design §21.13）；Word、PDF 用非同步的 HTML 轉換。
                 // md 在時間點插畫面、圖片放旁邊的資料夾（design §83.6）；txt、srt、vtt 不放
                 let folder = format == "md" ? ScreenExport.folderName(for: url, language: b.meeting.meetingLanguage) : nil
                 try await Task.detached(priority: .userInitiated) {
-                    try ExportScript.text(TranscriptExporter.text(b, format: format, times: times, speakers: speakers, screenFolder: folder,
-                                                                  translations: translations), b)
+                    try TranscriptExporter.text(b, format: format, times: times, speakers: speakers, screenFolder: folder,
+                                                translations: translations)
                         .write(to: url, atomically: true, encoding: .utf8)
                     if folder != nil { try ScreenExport.writeFolder(b.screens, next: url, language: b.meeting.meetingLanguage) }
                 }.value
@@ -162,12 +162,12 @@ extension AppModel {
         switch style {
         case .plain:
             NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(ExportScript.text(NotesExporter.plain(b), b), forType: .string)
+            NSPasteboard.general.setString(NotesExporter.plain(b), forType: .string)
         case .markdown:
             NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(ExportScript.text(NotesExporter.markdown(b), b), forType: .string)
+            NSPasteboard.general.setString(NotesExporter.markdown(b), forType: .string)
         case .rich:
-            HTML.copy(plain: ExportScript.text(NotesExporter.plain(b), b), html: ExportScript.html(NotesExporter.html(b), b))
+            HTML.copy(plain: NotesExporter.plain(b), html: NotesExporter.html(b))
         }
         noticeMessage = String(localized: "已複製會議紀錄")
     }

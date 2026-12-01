@@ -85,9 +85,6 @@ struct AppCommands: Commands {
     @AppStorage(AppSettings.textSizeKey) private var textSize = 0
 
     var body: some Commands {
-        CommandGroup(after: .appInfo) {
-            Button("檢查更新…") { Task { await model.checkForUpdatesFromMenu() } }
-        }
         // 設定是一般視窗（D185），選單列的「設定⋯」、⌘, 自己接
         CommandGroup(replacing: .appSettings) {
             Button("設定⋯") { openWindow.settings() }

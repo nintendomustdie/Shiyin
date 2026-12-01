@@ -28,26 +28,34 @@ struct ExportText {
     let language: MeetingLanguage
     init(_ language: MeetingLanguage) { self.language = language }
 
-    var transcriptSuffix: String { language.text(zh: "（逐字稿）", en: " (transcript)", ja: "（文字起こし）") }
-    var date: String { language.text(zh: "日期", en: "Date", ja: "日付") }
-    var participants: String { language.text(zh: "與會者", en: "Participants", ja: "参加者") }
-    var speakers: String { language.text(zh: "說話者", en: "Speakers", ja: "話者") }
-    var duration: String { language.text(zh: "長度", en: "Duration", ja: "所要時間") }
-    var noNotes: String { language.text(zh: "（尚未整理成會議紀錄）", en: "(No meeting notes yet)", ja: "（議事録はまだありません）") }
-    var details: String { language.text(zh: "詳細", en: "Details", ja: "詳細") }
-    var review: String { language.text(zh: "待確認", en: "To confirm", ja: "要確認") }
-    var screens: String { language.text(zh: "會議中的畫面", en: "Screens shown during the meeting", ja: "会議中の画面") }
+    private func label(zh: String, en: String, ja: String) -> String {
+        let value = language.text(zh: zh, en: en, ja: ja)
+        return AppSettings.simplifiedChinese(for: language) ? ChineseScript.toSimplifiedUI(value) : value
+    }
+
+    var transcriptSuffix: String { label(zh: "（逐字稿）", en: " (transcript)", ja: "（文字起こし）") }
+    var date: String { label(zh: "日期", en: "Date", ja: "日付") }
+    var participants: String { label(zh: "與會者", en: "Participants", ja: "参加者") }
+    var speakers: String { label(zh: "說話者", en: "Speakers", ja: "話者") }
+    var duration: String { label(zh: "長度", en: "Duration", ja: "所要時間") }
+    var noNotes: String { label(zh: "（尚未整理成會議紀錄）", en: "(No meeting notes yet)", ja: "（議事録はまだありません）") }
+    var details: String { label(zh: "詳細", en: "Details", ja: "詳細") }
+    var review: String { label(zh: "待確認", en: "To confirm", ja: "要確認") }
+    var screens: String { label(zh: "會議中的畫面", en: "Screens shown during the meeting", ja: "会議中の画面") }
     /// 本地 MCP 的會議紀錄接在後面的「我的筆記」（design §44.2）
-    var userNotes: String { language.text(zh: "我的筆記", en: "My notes", ja: "メモ") }
-    var owner: String { language.text(zh: "負責人", en: "Owner", ja: "担当") }
-    var task: String { language.text(zh: "事項", en: "Item", ja: "内容") }
-    var due: String { language.text(zh: "期限", en: "Due", ja: "期限") }
-    var time: String { language.text(zh: "時間點", en: "Time", ja: "時刻") }
-    var unassigned: String { language.text(zh: "未指定", en: "Unassigned", ja: "未定") }
+    var userNotes: String { label(zh: "我的筆記", en: "My notes", ja: "メモ") }
+    var owner: String { label(zh: "負責人", en: "Owner", ja: "担当") }
+    var task: String { label(zh: "事項", en: "Item", ja: "内容") }
+    var due: String { label(zh: "期限", en: "Due", ja: "期限") }
+    var time: String { label(zh: "時間點", en: "Time", ja: "時刻") }
+    var unassigned: String { label(zh: "未指定", en: "Unassigned", ja: "未定") }
     var colon: String { language.text(zh: "：", en: ": ", ja: "：") }
     var listSeparator: String { language.text(zh: "、", en: ", ", ja: "、") }
     func speaker(_ idx: Int) -> String { language.defaultSpeaker(idx) }
-    func section(_ id: String) -> String { TemplateDefinition.sectionLabel(id, language: language) }
+    func section(_ id: String) -> String {
+        let value = TemplateDefinition.sectionLabel(id, language: language)
+        return AppSettings.simplifiedChinese(for: language) ? ChineseScript.toSimplifiedUI(value) : value
+    }
     /// 括號：中文用全形、英文用半形加空白
     func paren(_ inner: String) -> String { language.format(zh: "（%@）", en: " (%@)", ja: "（%@）", inner) }
     func dateLine(_ meetingDate: String) -> String { meetingDate + paren(DateText.weekday(meetingDate, language: language)) }
@@ -287,23 +295,6 @@ enum NotesExporter {
 
 // MARK: - HTML → PDF、docx、剪貼簿（design §10）
 
-/// 中文會議用簡體時，匯出整份轉成簡體（R71.3、design §47.2）：標題、欄位名稱、預設的說話者名稱也一起轉
-enum ExportScript {
-    static func text(_ text: String, _ b: ExportBundle) -> String {
-        AppSettings.script(text, for: b.meeting.meetingLanguage)
-    }
-
-    /// HTML 另外把語言標記、繁體中文的字型換成簡體的
-    static func html(_ html: String, _ b: ExportBundle) -> String {
-        guard AppSettings.simplifiedChinese(for: b.meeting.meetingLanguage) else { return html }
-        var out = ChineseScript.toSimplified(html)
-        for (from, to) in [("lang=\"zh-Hant\"", "lang=\"zh-Hans\""), ("PingFang TC", "PingFang SC"), ("Songti TC", "Songti SC")] {   // l10n-skip
-            out = out.replacingOccurrences(of: from, with: to)
-        }
-        return out
-    }
-}
-
 enum HTML {
     static func escape(_ s: String) -> String {
         s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
@@ -313,9 +304,12 @@ enum HTML {
     /// 字型、lang 寫在語言檔（design §16.6、§18.5、§41.5）：英文用系統字和襯線標題，中文用蘋方和宋體，日文用ヒラギノ角ゴ和明朝
     static func document(title: String, body: String, language: MeetingLanguage = .zh) -> String {
         let fonts = language.profile.fonts
-        let bodyFont = fonts.htmlMac.body, headingFont = fonts.htmlMac.heading
+        let simplified = AppSettings.simplifiedChinese(for: language)
+        let lang = simplified ? "zh-Hans" : fonts.lang
+        let bodyFont = simplified ? fonts.htmlMac.body.replacingOccurrences(of: "PingFang TC", with: "PingFang SC") : fonts.htmlMac.body
+        let headingFont = simplified ? fonts.htmlMac.heading.replacingOccurrences(of: "Songti TC", with: "Songti SC") : fonts.htmlMac.heading
         return """
-        <!doctype html><html lang="\(fonts.lang)"><head><meta charset="utf-8"><title>\(escape(title))</title><style>
+        <!doctype html><html lang="\(lang)"><head><meta charset="utf-8"><title>\(escape(title))</title><style>
         body { font-family: \(bodyFont); font-size: 12pt; line-height: 1.6; color: #1E2625; }
         h1, h2, h3 { font-family: \(headingFont); font-weight: 600; }
         h1 { font-size: 22pt; margin-bottom: 4pt; } h2 { font-size: 15pt; margin-top: 18pt; } h3 { font-size: 13pt; }

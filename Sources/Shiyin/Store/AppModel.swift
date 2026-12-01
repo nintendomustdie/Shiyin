@@ -500,6 +500,11 @@ final class AppModel {
         runner.onFinished = { [weak self] job, error in self?.jobFinished(job, error: error) }
         runner.onOrganized = { [weak self] id, folder in self?.organized(id, folderId: folder) }
         recorder.onLiveFinished = { [weak self] id, duration in self?.enqueueDraftNotes(meetingId: id, duration: duration) }
+        recorder.liveProtectedTerms = { [weak self] id in
+            guard let self else { return [] }
+            let participants = (try? self.db.meeting(id))?.participantList ?? []
+            return ((try? self.runner.glossaryTerms()) ?? []) + participants
+        }
         runner.onRediarized = { [weak self] id, result in
             guard let self, self.selection == id else { return }
             switch result {
@@ -632,7 +637,6 @@ final class AppModel {
         // 定時停止的時間到了，開始倒數（R110.3）
         recorder.onStopTimerDue = { [weak self] in self?.showStopTimerPrompt() }
         GlobalHotKey.shared.setEnabled(AppSettings.globalHotKey)
-        updater.scheduleAutomaticChecks()
         UsageStats.shared.touch()
         UsageStats.shared.scheduleAutomaticSends()
         refreshEnvironment()
@@ -697,19 +701,6 @@ final class AppModel {
               models.isInstalled(transcriptionFor: meeting.meetingLanguage) else { return false }
         let older = ModelStore.transcription(for: meeting.meetingLanguage) == .qwen ? ["system", "breeze"] : ["system"]
         return older.contains(meeting.transcribedWith)
-    }
-
-    // MARK: 更新（R10.6）
-
-    /// 從選單檢查：結果一定要讓使用者看到
-    func checkForUpdatesFromMenu() async {
-        await updater.check(userInitiated: true)
-        switch updater.state {
-        case .upToDate: noticeMessage = String(localized: "已是最新版本（\(Updater.currentVersion)）")
-        case .failed(let reason): errorMessage = String(localized: "檢查更新失敗：\(reason)")
-        case .available: openMainWindow?()
-        default: break
-        }
     }
 
     func reloadDetail(forceAudio: Bool = false) {

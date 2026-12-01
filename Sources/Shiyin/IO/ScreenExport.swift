@@ -18,7 +18,9 @@ enum ScreenExport {
 
     /// md 的圖片資料夾：「<檔名> 的畫面」（跟著會議語言）
     static func folderName(for url: URL, language: MeetingLanguage) -> String {
-        url.deletingPathExtension().lastPathComponent + language.text(zh: " 的畫面", en: " screens", ja: " の画面")  // l10n-skip
+        let suffix = language.text(zh: " 的畫面", en: " screens", ja: " の画面")
+        let localized = AppSettings.simplifiedChinese(for: language) ? ChineseScript.toSimplifiedUI(suffix) : suffix
+        return url.deletingPathExtension().lastPathComponent + localized
     }
 
     /// 把圖片複製到 md 旁邊的資料夾

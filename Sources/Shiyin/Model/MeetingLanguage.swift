@@ -141,7 +141,9 @@ struct MeetingLanguage: RawRepresentable, Hashable, Codable, Identifiable, CaseI
 
     /// 選單上的名稱：用各自語言的寫法，兩種介面都一樣；一般語言接「（實驗性）」（design §41.2）
     var name: String {
-        profile.tier == .general ? profile.name + MeetingLanguage.ui(zh: "（實驗性）", en: " (Experimental)") : profile.name  // l10n-skip
+        let simplifiedNames = ["en": "英语", "ja": "日语", "yue": "粤语", "ko": "韩语"]  // l10n-skip
+        let name = Self.simplifiedInterface ? (simplifiedNames[rawValue] ?? profile.name) : profile.name
+        return profile.tier == .general ? name + MeetingLanguage.ui(zh: "（實驗性）", en: " (Experimental)") : name  // l10n-skip
     }
 
     /// 介面上提到這個語言時的名稱（跟著介面語言），例如「已切換成日文」
@@ -241,12 +243,12 @@ struct MeetingLanguage: RawRepresentable, Hashable, Codable, Identifiable, CaseI
 
     /// 中文會議的內容用簡體的字形（R72.5、D157）：跟著「中文的字」；其他語言照語言檔
     var contentTypesetting: String {
-        self == .zh && AppSettings.simplifiedChinese(for: .zh) ? "zh-Hans" : profile.fonts.typesetting  // l10n-skip
+        AppSettings.simplifiedChinese(for: self) ? "zh-Hans" : profile.fonts.typesetting  // l10n-skip
     }
 
     /// 會議標題、段落標題的字型：中文會議用簡體時宋體-簡，其他照語言檔
     var contentTitleFont: String {
-        self == .zh && AppSettings.simplifiedChinese(for: .zh) ? "Songti SC" : profile.fonts.titleMac  // l10n-skip
+        AppSettings.simplifiedChinese(for: self) ? "Songti SC" : profile.fonts.titleMac  // l10n-skip
     }
 
     /// 新會議沒有設定時的預設會議語言：跟著介面語言；macOS 的第一個語言是語言檔裡中文、英文以外的語言

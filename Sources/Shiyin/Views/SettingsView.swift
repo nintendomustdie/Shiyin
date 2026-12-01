@@ -22,7 +22,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: String(localized: "一般")
         case .ai: String(localized: "AI 工具")
         case .enterprise: String(localized: "帳號")
-        case .status: String(localized: "檢查與更新")
+        case .status: String(localized: "環境檢查")
         }
     }
 
@@ -76,7 +76,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .transcription:
             [String(localized: "正式轉錄"), String(localized: "轉錄時辨識說話者"), String(localized: "說話者辨識的模型"),
              String(localized: "轉錄前消除喇叭的回音"),
-             String(localized: "錄音中顯示即時逐字稿"), String(localized: "預設會議語言"), String(localized: "中文的字"),
+             String(localized: "錄音中顯示即時逐字稿"), String(localized: "預設會議語言"),
              String(localized: "自動偵測會議語言"), String(localized: "翻譯"), String(localized: "顯示方式"), "Breeze", "Qwen", "Whisper", "Nemotron"]
         case .models:
             [String(localized: "模型"), String(localized: "儲存空間"), String(localized: "資料位置"),
@@ -89,7 +89,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
              String(localized: "重建搜尋索引"), String(localized: "匿名使用統計")]
         case .ai: [String(localized: "讓 AI 工具讀取會議"), "MCP", "Claude Code", "Claude Desktop", "Codex"]
         case .enterprise: [String(localized: "網址"), String(localized: "登入"), String(localized: "企業伺服器"), String(localized: "拾音雲端"), String(localized: "方案"), String(localized: "登出")]
-        case .status: [String(localized: "更新"), String(localized: "檢查更新"), String(localized: "目前版本"), String(localized: "環境檢查")]
+        case .status: [String(localized: "目前版本"), String(localized: "環境檢查")]
         }
     }
 

@@ -34,6 +34,12 @@ enum NotesPrompt {
         if documents { text += "\n" + DocumentPrompt.notesRules(language) }
         if screens { text += "\n" + ScreenPrompt.notesRules(language, start: ScreenPrompt.nextRuleNumber(after: text)) }
         if let note = language.profile.transcriptNote?.notes { text += "\n\n" + note }
+        if AppSettings.simplifiedChinese(for: language) {
+            text = text.replacingOccurrences(of: "繁體中文（台灣用語）", with: "中国大陆简体中文")  // l10n-skip
+                .replacingOccurrences(of: "繁體中文的書面語", with: "简体中文书面语")  // l10n-skip
+            text = ChineseScript.toSimplified(text)
+            text += "\n\n请使用中国大陆简体中文撰写生成的内容。涉及法律事项时使用中国大陆通行的法律术语，忠实保留原话、事实、引语和专名，避免把其他法域的制度改写为大陆制度。保留 JSON 键、Markdown 语法、链接和时间戳格式。"  // l10n-skip
+        }
         if language.profile.tier == .general, let name = language.profile.outputName {
             text += "\n\nOutput language: \(name). Every text value in the JSON (title, summary, key points by person, decisions, action items, "
                 + "open questions, topics, custom sections, review questions) must be in \(name); keep the JSON keys and the time format as they are."

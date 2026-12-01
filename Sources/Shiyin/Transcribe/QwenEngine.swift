@@ -191,7 +191,7 @@ enum QwenEngine {
         return 2 * Double(prev[y.count]) / Double(x.count + y.count)
     }
 
-    /// 載入模型、逐段轉錄、釋放模型。回傳的段落時間是分段的時間（秒）。中文會議的文字已經轉成台灣繁體
+    /// 載入模型、逐段轉錄、釋放模型。簡體輸出在入庫前統一處理。
     static func transcribe(samples: [Float], chunks: [Chunk], modelPath: String, encoderPath: String, language: MeetingLanguage,
                            glossary: [String], control: WhisperEngine.Control, retry: Bool = true, guard useGuard: Bool = true) throws -> [TranscribedSegment] {
         let threads = Int32(max(2, min(8, ProcessInfo.processInfo.activeProcessorCount - 2)))
@@ -210,7 +210,9 @@ enum QwenEngine {
                 for piece in try run(engine, buffer: buffer, range: chunk.range, context: context, language: languageName, control: control,
                                      retry: retry, guardMedian: useGuard ? median : nil, depth: 0) {
                     var text = piece.text
-                    if language.profile.transcription.traditional { text = language.profile.fixScript(ChineseScript.toTaiwan(text)) }
+                    if language.profile.transcription.traditional && !AppSettings.simplifiedChinese(for: language) {
+                        text = language.profile.fixScript(ChineseScript.toTaiwan(text))
+                    }
                     guard !text.isEmpty else { continue }
                     // 詞彙表被照抄成一句（design §6.2）：輸出是簡體，詞彙可能是繁體或簡體，轉換前後都比
                     if [piece.text, text].contains(where: { WhisperEngine.echoesGlossary($0, prompt: context, glossary: glossary) }) { continue }
